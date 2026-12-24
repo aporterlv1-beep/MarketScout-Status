@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101d2e"><title>MarketScout | Research monitor</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#09121f;color:#e8edf4}*{box-sizing:border-box}body{margin:0}main{max-width:900px;margin:auto;padding:28px 18px 48px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:26px}.brand{font-size:22px;font-weight:720;letter-spacing:-.7px}.sub{color:#9aabc0;font-size:13px;margin-top:5px}.panel{border:1px solid #26364a;background:#101d2e;border-radius:16px;padding:22px;margin:16px 0}.heading{font-size:18px;margin:0 0 16px}.pill{border:1px solid #526478;border-radius:99px;padding:7px 12px;font-size:12px;white-space:nowrap;color:#bdc8d8}.good{color:#88e4b4;border-color:#357452}.warn{color:#ffd18d;border-color:#946d31}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.metric{background:#142338;border:1px solid #26394f;border-radius:12px;padding:16px}.label{color:#aab9ca;font-size:13px}.value{font-size:clamp(25px,6vw,38px);font-weight:700;letter-spacing:-1px;margin:5px 0}.details{display:grid;gap:12px;margin:0}.item{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #27364a;padding:0 0 12px}.item:last-child{border:0;padding:0}.item dt{color:#b9c7d8}.item dd{margin:0;text-align:right;font-weight:600;font-size:14px}.muted{color:#aab9ca;font-size:13px;line-height:1.5}.notice{color:#e5c998;font-size:13px;line-height:1.55}.fine{font-size:13px;color:#aab9ca}button{border:1px solid #526478;background:transparent;color:#e8edf4;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #88e4b4}footer{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h1{margin:0;font-size:24px;letter-spacing:-.6px}@media(max-width:480px){.panel{padding:16px}.metric{padding:12px}.label{font-size:12px}.item{align-items:start}.item dt{font-size:13px}}
+</style></head><body><main>
+<header><div><div class="brand">MarketScout</div><div class="sub">Quant Lab · Research monitor</div></div><div id="health" role="status" class="pill">Awaiting status</div></header>
+<h1>Collection overview</h1><p class="muted" id="updated">No published status has been received.</p>
+<section class="panel"><h2 class="heading">Prospective data</h2><div class="cards">
+<div class="metric"><div class="label">Unique crypto bars</div><div id="crypto" class="value">—</div><div class="fine">15-minute observations</div></div>
+<div class="metric"><div class="label">Unique ETF bars</div><div id="etf" class="value">—</div><div class="fine">Daily observations</div></div>
+<div class="metric"><div class="label">Capture files</div><div id="files" class="value">—</div><div class="fine">Audited snapshots</div></div>
+<div class="metric"><div class="label">Paid budget limit</div><div class="value">$0</div><div class="fine">Configured target, not usage</div></div>
+</div></section>
+<section class="panel"><h2 class="heading">Data quality</h2><dl class="details">
+<div class="item"><dt>Latest capture (local time)</dt><dd id="latest">—</dd></div>
+<div class="item"><dt>Repeated observations</dt><dd id="duplicates">—</dd></div>
+<div class="item"><dt>Revised bar keys</dt><dd id="revised">—</dd></div>
+<div class="item"><dt>Late first observations</dt><dd id="late">—</dd></div>
+<div class="item"><dt>Order execution</dt><dd style="color:#88e4b4">Disabled by design</dd></div>
+<div class="item"><dt>Prospective performance</dt><dd>Not evaluated</dd></div>
+</dl><p class="notice">Successful collection does not establish a trading edge. Coverage and strategy performance require independent review.</p></section>
+<footer><span class="muted">Aggregate status only. No positions, prices, credentials or strategy rules.</span><button id="refresh" type="button">Refresh status</button></footer>
+</main><script>
+const $=id=>document.getElementById(id);
+const fields={crypto:"crypto_unique_bars",etf:"etf_unique_bars",files:"capture_files",duplicates:"duplicate_observations",revised:"revised_keys",late:"late_first_observations"};
+function health(label,style){$("health").textContent=label;$("health").className="pill "+style;}
+async function load(){
+  $("refresh").disabled=true;
+  try{
+    const response=await fetch("./status.json",{cache:"no-store"});
+    if(!response.ok) throw Error("Unavailable");
+    const d=await response.json();
+    if(d.schema!==1||d.orders_allowed!==false||d.paid_budget_usd!==0) throw Error("Invalid status");
+    for(const key of Object.values(fields)){if(!Number.isSafeInteger(d[key])||d[key]<0)throw Error("Invalid counter")}
+    const updated=new Date(d.updated_utc);
+    const newest=d.latest_capture_utc===null?null:new Date(d.latest_capture_utc);
+    if(!Number.isFinite(+updated)||(newest&&!Number.isFinite(+newest))||+updated>Date.now()+300000) throw Error("Invalid timestamp");
+    for(const [id,key] of Object.entries(fields)){$(id).textContent=d[key].toLocaleString()}
+    $("updated").textContent="Last published: "+updated.toLocaleString();
+    $("latest").textContent=newest?newest.toLocaleString():"No captures";
+    if(Date.now()-updated>36*3600000) health("Status stale","warn");
+    else if(!newest||!d.crypto_unique_bars) health("Awaiting data","warn");
+    else if(Date.now()-newest>36*3600000) health("Capture stale","warn");
+    else if(!d.etf_unique_bars) health("Crypto only","warn");
+    else health("Collecting","good");
+  }catch{for(const id of Object.keys(fields)) $(id).textContent="—";$("latest").textContent="—";$("updated").textContent="No accessible published status. Check again after the next successful update.";health("Status unavailable","warn")}
+  finally{$("refresh").disabled=false}
+}
+$("refresh").addEventListener("click",load);load();
+</script></body></html>
