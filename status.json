@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "research_version": "1.2",
+  "dashboard_version": "1.3",
+  "updated_utc": "2026-12-24T23:00:43Z",
+  "latest_capture_utc": "2026-12-24T10:17:17.332363+00:00",
+  "crypto_unique_bars": 148,
+  "etf_unique_bars": 0,
+  "capture_files": 2,
+  "duplicate_observations": 0,
+  "revised_keys": 0,
+  "late_first_observations": 0,
+  "orders_allowed": false,
+  "paid_budget_usd": 0,
+  "performance_status": "not_evaluated"
+}
